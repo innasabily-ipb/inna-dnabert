@@ -1,0 +1,12 @@
+
+.DS_Store
+.venv/
+__pycache__/
+*.pyc
+*.bin
+*.safetensors
+*.pt
+dnabert/DNA_bert_6/
+dnabert/dnabert_multilabel_output*/
+dnabert/dnabert_ablation_output/
+dnabert/dnabert_ism_output/

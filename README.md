@@ -17,8 +17,8 @@ Alur dimulai dari **TSV hasil snpEff, genom referensi H37Rv, dan metadata label*
 | Komponen | Status pada salinan repository yang ditinjau |
 | --- | --- |
 | Preprocessing window SNP dan dataset gene-level | Skrip tersedia |
-| Encoder pretrained `DNA_bert_6/` | Konfigurasi, tokenizer, dan bobot tersedia |
-| Baseline terlatih `dnabert_multilabel_output/best_model/` | Konfigurasi, tokenizer, dan bobot tersedia |
+| Encoder pretrained `DNA_bert_6/` | Tersedia secara lokal sebagai repository Git terpisah; perlu disiapkan pada instalasi baru |
+| Baseline terlatih `dnabert_multilabel_output/best_model/` | **Tidak disertakan**; folder checkpoint dan hasil eksperimen telah dihapus |
 | Embedding, evaluasi, ablasi baseline, ISM, dan statistik | Skrip tersedia |
 | Arsitektur INNA-DNABERT | Tersedia dalam `inna_dnabert_core.py` |
 | Training baseline `train_dnabert_multilabel.py` | **Belum tersedia**, tetapi dirujuk oleh catatan dan runner CPU |
@@ -26,7 +26,7 @@ Alur dimulai dari **TSV hasil snpEff, genom referensi H37Rv, dan metadata label*
 | Input `dnabert_preprocess/8-snpEff-result/` | **Belum tersedia**; harus disiapkan dari pipeline WGS |
 | Dataset hasil preprocessing dan checkpoint INNA | Belum tersedia pada salinan yang ditinjau |
 
-**Pipeline training belum dapat dijalankan sampai selesai dari salinan ini.** Tambahkan kedua skrip training dan input snpEff terlebih dahulu. Evaluasi baseline dapat menggunakan checkpoint yang tersedia setelah dataset preprocessing disiapkan. Perintah INNA yang memerlukan `best_model.pt` berlaku setelah checkpoint tersebut dihasilkan atau disediakan.
+**Pipeline training belum dapat dijalankan sampai selesai dari salinan ini.** Tambahkan kedua skrip training dan input snpEff terlebih dahulu. Evaluasi baseline memerlukan dataset preprocessing dan checkpoint multi-label yang disediakan terpisah atau dihasilkan melalui training ulang. Perintah INNA yang memerlukan `best_model.pt` berlaku setelah checkpoint tersebut dihasilkan atau disediakan.
 
 ---
 
@@ -68,7 +68,6 @@ GPU disarankan untuk pembuatan embedding dalam jumlah besar. `--device auto` mem
 
 ```text
 inna-dnabert/
-├── sample_readme.md
 ├── README.md
 ├── dnabert_preprocess/
 │   ├── prepare_dnabert_multilabel_dataset.py
@@ -91,18 +90,27 @@ inna-dnabert/
     ├── run_inna_cpu.sh
     ├── running.txt
     ├── _running.txt
-    ├── DNA_bert_6/
-    ├── dnabert_multilabel_output/
-    │   ├── best_model/
-    │   ├── training_args.json
-    │   ├── training_history.csv
-    │   └── ...
-    ├── dnabert_multilabel_output_shap/
-    ├── dnabert_ablation_output/
-    └── dnabert_ism_output/
+    └── DNA_bert_6/              # encoder lokal; repository Git terpisah
 ```
 
 Folder `8-snpEff-result/`, `output/`, `output_gene/`, dan `inna_output/` yang digunakan pada perintah berikut merupakan **input yang harus ditambahkan atau output yang akan dihasilkan**. Folder tersebut belum tersedia pada salinan yang ditinjau, meskipun sudah dirujuk runner.
+
+Folder hasil lama `dnabert_multilabel_output/`, `dnabert_multilabel_output_shap/`, `dnabert_ablation_output/`, dan `dnabert_ism_output/` tidak lagi disertakan. Nama folder hasil pada contoh perintah berikut tetap digunakan sebagai lokasi output atau checkpoint yang harus disediakan; folder tersebut bukan isi bawaan repository.
+
+### Menyiapkan encoder pada instalasi baru
+
+Folder lokal `dnabert/DNA_bert_6/` memiliki repository Git sendiri. Pada repository induk, folder ini tercatat sebagai gitlink dan belum memiliki konfigurasi `.gitmodules`; clone repository induk saja tidak menjamin encoder ikut tersedia. Untuk distribusi kode tanpa bobot model, abaikan folder ini pada repository induk dan siapkan encoder secara terpisah.
+
+Model asal yang dicatat pada `dnabert/running.txt` adalah `zhihan1996/DNA_bert_6`. Gunakan Git LFS saat mengunduhnya. Jalankan hanya bila folder tujuan belum ada:
+
+```bash
+cd dnabert
+git lfs install
+git clone https://huggingface.co/zhihan1996/DNA_bert_6 DNA_bert_6
+cd ..
+```
+
+Pastikan `git lfs` sudah terpasang, bobot berhasil diunduh sebagai file model lengkap, dan direktori encoder memiliki `config.json`, tokenizer, serta bobot. Encoder ini digunakan untuk embedding; evaluasi baseline tetap memerlukan checkpoint klasifikasi yang terpisah.
 
 ---
 
@@ -227,8 +235,8 @@ Seluruh window dari satu sampel masuk ke split yang sama. Stratifikasi kombinasi
 
 ### Step Model 1 – Evaluate the Window Baseline
 
-* **Tujuan:** mengevaluasi checkpoint baseline yang tersedia pada dev dan test, serta menghasilkan prediksi tingkat sampel untuk statistik.
-* **Prasyarat:** dataset Step Preprocessing 1 dan checkpoint `dnabert/dnabert_multilabel_output/best_model/`.
+* **Tujuan:** mengevaluasi checkpoint baseline pada dev dan test, serta menghasilkan prediksi tingkat sampel untuk statistik.
+* **Prasyarat:** dataset Step Preprocessing 1 dan checkpoint multi-label `dnabert/dnabert_multilabel_output/best_model/` yang harus disediakan terpisah. Folder ini tidak disertakan dalam repository; perintah berikut baru dapat dijalankan setelah checkpoint tersedia.
 * **Running:**
 
 ```bash
@@ -247,7 +255,7 @@ done
 
 Gunakan output **per sampel** sebagai dasar perbandingan model. Pastikan checkpoint berasal dari training yang tidak pernah melihat sampel dev/test yang dievaluasi. Menghasilkan ulang split tidak membuktikan kesesuaian split dengan checkpoint lama.
 
-**Training ulang baseline:** `train_dnabert_multilabel.py` belum tersedia. Konfigurasi historis di `training_args.json` mencatat 3 epoch, learning rate `2e-5`, batch size 32, panjang token 512, dan seed 42; catatan ini bukan pengganti implementasi trainer.
+**Training ulang baseline:** `train_dnabert_multilabel.py` belum tersedia. File `training_args.json` dan hasil training lama juga sudah dihapus, sehingga konfigurasi training tidak dapat direproduksi hanya dari salinan repository saat ini. Encoder pretrained `DNA_bert_6` bukan pengganti checkpoint klasifikasi empat label.
 
 ### Step Preprocessing 2 – Build the Gene-level Dataset
 
@@ -479,7 +487,7 @@ Kedua runner harus dijalankan dari folder `dnabert/`. Runner merupakan orkestras
 | `G` | Validasi eksternal | Checkpoint INNA, `EXT_SNPEFF`, dan `EXT_LABELS` |
 | `all` | Menjalankan A–F | Seluruh prasyarat A–F; **G tidak termasuk** |
 
-Contoh menjalankan preprocessing dan embedding setelah input lengkap:
+Contoh menjalankan runner setelah input, checkpoint baseline, dan encoder lengkap. Step A membutuhkan checkpoint baseline; Step B juga membutuhkannya untuk embedding encoder fine-tuned:
 
 ```bash
 cd dnabert
@@ -560,7 +568,7 @@ Nilai tersebut mendokumentasikan implementasi dan konfigurasi runner. Nilai bawa
 * **Periksa log preprocessing.** Tinjau varian terlewati, `REF` mismatch, chunk terpotong, distribusi label, dan penetapan sampel tambahan ke train. Gen tanpa varian terapan menggunakan referensi; pipeline tidak memakai mask coverage untuk membedakan lokus referensi dari lokus yang tidak teramati.
 * **Baca AUPRC bersama prevalensi.** Distribusi kelas dapat sangat tidak seimbang; laporkan dukungan positif/negatif dan CI bersama skor.
 * **Bedakan tanda delta.** LOGO menggunakan performa setelah ablasi dikurangi baseline, sedangkan ISM menggunakan probabilitas ALT/aktual dikurangi REF/reverted.
-* **Artefak lama belum tentu berasal dari kode terbaru.** Folder hasil yang sudah ada menyimpan keluaran eksperimen terdahulu. Jalankan ulang evaluasi yang relevan dengan konfigurasi terdokumentasi sebelum menjadikannya hasil eksperimen baru.
+* **Hasil eksperimen tidak disertakan.** Folder checkpoint baseline, hasil evaluasi/SHAP-like, ablasi, dan ISM lama telah dihapus. Path output pada dokumentasi menunjukkan hasil yang akan dibuat setelah prasyaratnya dipenuhi.
 
 ---
 

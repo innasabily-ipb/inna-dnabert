@@ -1,0 +1,29 @@
+pip install pandas biopython scikit-learn
+
+python prepare_dnabert_multilabel_dataset.py \
+  --snpeff_dir 8-snpEff-result/ \
+  --reference_fasta reference/mtb-refseq-H37Rv.fasta \
+  --labels_csv labels/11-meta_labels.csv \
+  --output_dir output/ \
+  --window_size 250 \
+  --kmer 6 \
+  --train_ratio 0.70 \
+  --dev_ratio 0.15 \
+  --test_ratio 0.15 \
+  --random_state 42
+
+Catatan filter gen kandidat (default AKTIF):
+- Hanya SNP di gen resistensi kandidat yang dipertahankan:
+  INH: katG, inhA, fabG1, ahpC, ndh, kasA, furA
+  RIF: rpoB, rpoA, rpoC
+  EMB: embA, embB, embC, embR, ubiA
+  PZA: pncA, rpsA, panD, clpC1
+- Varian upstream (promoter) ikut disimpan jika jaraknya <= --promoter_window
+  (default 100 bp) dari awal gen, mis. inhA c.-15 dan ahpC c.-57.
+- --no_gene_filter          : matikan filter (kembali ke perilaku lama, TIDAK disarankan)
+- --genes_file daftar.txt   : ganti daftar gen bawaan (satu nama gen per baris)
+- --promoter_window 100     : atur jarak maksimum varian promoter
+
+File split (train/dev/test.tsv) sekarang berisi kolom tambahan sample_id dan gene.
+Kolom ini dipakai script evaluasi untuk agregasi prediksi per sampel
+(max-pooling antar window) dan tidak mengganggu training.

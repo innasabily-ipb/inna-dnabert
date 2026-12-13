@@ -1,0 +1,121 @@
+1. Masuk Folder Project
+cd /Volumes/Expansion/BioInformatic/tuberculosis-polymorph-llm-model-pipeline/dnabert
+
+2. Buat Environment
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip setuptools wheel
+pip install -r requirements.txt
+
+3. Pastikan Data Preprocessing Ada
+Data yang dipakai berasal dari:
+/Volumes/Expansion/BioInformatic/tuberculosis-polymorph-llm-model-pipeline/dnabert_preprocess/output/
+
+Minimal harus ada:
+train.tsv
+dev.tsv
+test.tsv
+Script bisa dijalankan dengan --data_dir output. Kalau folder output tidak ada di folder dnabert, script otomatis mencari ke folder dnabert_preprocess/output.
+
+4. Siapkan Model DNABERT
+Jika folder DNA_bert_6 belum ada di dalam folder dnabert, unduh dulu:
+git lfs install
+git clone https://huggingface.co/zhihan1996/DNA_bert_6
+
+Strukturnya nanti kira-kira:
+dnabert/
+├── DNA_bert_6/
+├── train_dnabert_multilabel.py
+├── evaluate_dnabert_multilabel.py
+└── ...
+
+5. Jalankan Training
+--all samples
+python train_dnabert_multilabel.py \
+  --data_dir output \
+  --model_name_or_path DNA_bert_6 \
+  --output_dir dnabert_multilabel_output \
+  --max_seq_length 512 \
+  --batch_size 2 \
+  --epochs 3 \
+  --learning_rate 2e-5 \
+  --device auto
+
+--80 samples
+python train_dnabert_multilabel.py \
+  --data_dir ../dnabert_preprocess/output \
+  --model_name_or_path DNA_bert_6 \
+  --output_dir dnabert_multilabel_output_balanced80 \
+  --max_seq_length 256 \
+  --batch_size 2 \
+  --epochs 1 \
+  --learning_rate 2e-5 \
+  --device auto \
+  --balanced_sample_size 80 \
+  --balance_quota_INH 15 \
+  --balance_quota_RIF 15 \
+  --balance_quota_EMB 10 \
+  --balance_quota_PZA 15
+
+Saat running, script otomatis memilih device:
+mps  -> Apple Silicon M1/M2
+cuda -> GPU NVIDIA
+cpu  -> fallback
+Model terbaik akan disimpan ke:
+
+dnabert_multilabel_output/best_model/
+Setelah training selesai, evaluasi pada test.tsv akan otomatis dijalankan.
+
+6. Jalankan Evaluasi Manual
+Kalau ingin evaluasi ulang setelah training:
+
+--all samples
+python evaluate_dnabert_multilabel.py \
+  --data_dir output \
+  --model_dir dnabert_multilabel_output/best_model \
+  --output_dir dnabert_multilabel_output \
+  --max_seq_length 512 \
+  --batch_size 8 \
+  --threshold 0.5 \
+  --device auto
+
+--80 samples
+ppython evaluate_dnabert_multilabel.py \
+  --data_dir ../dnabert_preprocess/output \
+  --model_dir dnabert_multilabel_output_balanced80/best_model \
+  --output_dir dnabert_multilabel_output_balanced80_eval_shap \
+  --split test \
+  --max_seq_length 256 \
+  --batch_size 8 \
+  --threshold 0.5 \
+  --device auto \
+  --balanced_sample_size 80 \
+  --balance_quota_INH 15 \
+  --balance_quota_RIF 15 \
+  --balance_quota_EMB 10 \
+  --balance_quota_PZA 15 \
+  --run_shap \
+  --shap_max_samples 32 \
+  --shap_top_features 20
+
+7. Cek Output
+Hasil akan muncul di:
+dnabert_multilabel_output/
+
+File penting:
+best_model/
+prediction_probabilities.csv
+prediction_labels.csv
+metrics_per_drug.csv
+roc_curve_INH.png
+roc_curve_RIF.png
+roc_curve_EMB.png
+roc_curve_PZA.png
+pr_curve_INH.png
+pr_curve_RIF.png
+pr_curve_EMB.png
+pr_curve_PZA.png
+roc_pr_summary.png
+training_history.csv
+training_args.json
+metrics_per_drug.csv berisi performa per obat: AUROC, AUPRC, accuracy, precision, recall, F1, jumlah positif, dan jumlah negatif.
